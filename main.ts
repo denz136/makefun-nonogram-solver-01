@@ -5,7 +5,10 @@ import { tmpdir } from 'node:os';
 
 const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-const SOLVER = process.env.SOLVER ?? '/bot/solver';
+import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
+const HERE = dirname(fileURLToPath(import.meta.url));
+const SOLVER = process.env.SOLVER ?? join(HERE, 'solver');
 // One wall budget over the whole set, spent by work, never read off a clock
 // inside the solver: every instance gets a short slice first (cheap puzzles
 // finish there), then what remains goes to the unsolved ones, smallest area
