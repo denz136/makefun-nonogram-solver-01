@@ -1,9 +1,9 @@
-// nonogram solver entry: the kit's line solver with full probing (cheap and
-// complete on most instances), then the CDCL SAT backend (Kissat) for the
-// leftovers, all under one wall budget for the set. An answer is fully
-// determined by the puzzle; timeouts only leave an instance's grid partial.
+// nonogram solver entry: a native CDCL solver (Kissat), shipped
+// xz-compressed and extracted once per run, driven by this wrapper under one
+// wall budget for the whole set. An answer is fully determined by the
+// puzzle; a spent budget leaves an instance's answer behind.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync, chmodSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -11,9 +11,14 @@ import { fileURLToPath } from 'node:url';
 const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SOLVER = process.env.SOLVER ?? join(HERE, 'solver');
-// ~80% of the 60 s wall: leaves room for a harder final set and a slower box.
-const TOTAL_MS = Number(process.env.TOTAL_MS ?? 46000);
+const BIN = join(tmpdir(), 'nn-solver');
+if (!existsSync(BIN)) {
+  const r = spawnSync('xz', ['-d', '-k', '-c', join(HERE, 'solver.xz')], {
+    stdio: ['ignore', 'ignore', 'ignore'],
+  });
+  if (r.status !== 0) throw new Error('solver extraction failed');
+  chmodSync(BIN, 0o755);
+}
 mkdirSync(O, { recursive: true });
 const ids = readdirSync(I).sort();
 const puzzles = ids.map(id => {
@@ -26,7 +31,7 @@ function runOne(p, ms) {
   const dir = mkdtempSync(join(tmpdir(), 'nn-'));
   const f = join(dir, 'p.txt');
   writeFileSync(f, p.text);
-  const res = spawnSync(SOLVER, ['--format', 'nin', '-n', '1', '--sat', 'cadical',
+  const res = spawnSync(BIN, ['--format', 'nin', '-n', '1', '--sat', 'cadical',
     '--timeout', String(Math.max(1, ms / 1000)), f],
     { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: ms + 8000 });
   rmSync(dir, { recursive: true, force: true });
@@ -35,9 +40,9 @@ function runOne(p, ms) {
 }
 
 const order = [...puzzles].sort((a, b) => a.cells - b.cells);
-let budget = TOTAL_MS;
+let budget = Number(process.env.TOTAL_MS ?? 46000);
 const done = new Map();
-// pass 1: a short slice per instance, smallest first — cheap puzzles finish here
+// pass 1: a short slice per instance, smallest first (cheap ones finish here)
 for (const p of order) {
   const ms = Math.min(3000, budget);
   if (ms < 400) break;
@@ -60,11 +65,10 @@ for (const p of puzzles) {
   const g = done.get(p.id);
   mkdirSync(join(O, p.id), { recursive: true });
   // an unsolved instance still gets a well-formed answer so the entry stays
-  // passing (answered everywhere); a wrong grid simply earns 0 there
+  // passing; a wrong grid earns 0 there, nothing more
   if (g) writeFileSync(join(O, p.id, 'solution.txt'), g.join('\n') + '\n');
   else {
     const [w, h] = p.text.split('\n')[0].split(' ').map(Number);
-    const rows = Array.from({ length: h }, () => '.'.repeat(w));
-    writeFileSync(join(O, p.id, 'solution.txt'), rows.join('\n') + '\n');
+    writeFileSync(join(O, p.id, 'solution.txt'), Array.from({ length: h }, () => '.'.repeat(w)).join('\n') + '\n');
   }
 }
