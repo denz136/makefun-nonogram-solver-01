@@ -53,7 +53,7 @@ for (const p of order) {                        // cheap slice, smallest first
 for (const p of [...order].reverse()) {         // leftovers, largest first
   if (done.has(p.id) || budget < 800) continue;
   const t0 = Date.now();
-  const g = runOne(p, Math.max(2000, Math.min(budget, Math.round(budget * 0.75))));
+  const g = runOne(p, budget);
   budget -= Date.now() - t0;
   if (g) done.set(p.id, g);
 }
