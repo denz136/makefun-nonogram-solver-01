@@ -3,7 +3,7 @@
 // wall budget for the whole set. An answer is fully determined by the
 // puzzle; a spent budget leaves an instance's answer behind.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync, chmodSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -13,11 +13,10 @@ const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BIN = join(tmpdir(), 'nn-solver');
 if (!existsSync(BIN)) {
-  const r = spawnSync('xz', ['-d', '-k', '-c', join(HERE, 'solver.xz')], {
-    stdio: ['ignore', 'ignore', 'ignore'],
+  const r = spawnSync('sh', ['-c', `xz -d -c "$1" > "$2" && chmod 755 "$2"`, 'sh', join(HERE, 'solver.xz'), BIN], {
+    stdio: ['ignore', 'ignore', 'inherit'],
   });
   if (r.status !== 0) throw new Error('solver extraction failed');
-  chmodSync(BIN, 0o755);
 }
 mkdirSync(O, { recursive: true });
 const ids = readdirSync(I).sort();
