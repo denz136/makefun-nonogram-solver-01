@@ -42,16 +42,10 @@ const order = [...puzzles].sort((a, b) => a.cells - b.cells);
 let budget = Number(process.env.TOTAL_MS ?? 46000);
 const done = new Map();
 
-for (const p of order) {                        // cheap slice, smallest first
-  if (p.cells > 1000) continue;
-  if (budget < 800) break;
-  const t0 = Date.now();
-  const g = runOne(p, Math.min(2500, budget));
-  budget -= Date.now() - t0;
-  if (g) done.set(p.id, g);
-}
-for (const p of [...order].reverse()) {         // leftovers, largest first
-  if (done.has(p.id) || budget < 800) continue;
+// smallest first throughout: the cheap instances are locked in before any
+// budget can go to the big ones, and each leftover gets all that remains
+for (const p of order) {
+  if (done.has(p.id) || budget < 500) continue;
   const t0 = Date.now();
   const g = runOne(p, budget);
   budget -= Date.now() - t0;
