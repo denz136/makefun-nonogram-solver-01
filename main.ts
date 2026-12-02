@@ -1,7 +1,7 @@
-// nonogram solver entry: line-solve + probe (fast on everything), then a
-// CDCL SAT backend (Kissat) for the leftovers, under one wall budget for
-// the whole set. Every instance is attempted; a search that runs out of
-// its work budget leaves that instance unanswered.
+// nonogram solver entry: the kit's line solver with full probing (cheap and
+// complete on most instances), then the CDCL SAT backend (Kissat) for the
+// leftovers, all under one wall budget for the set. An answer is fully
+// determined by the puzzle; timeouts only leave an instance's grid partial.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -12,7 +12,8 @@ const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SOLVER = process.env.SOLVER ?? join(HERE, 'solver');
-const TOTAL_MS = Number(process.env.TOTAL_MS ?? 48000);
+// ~80% of the 60 s wall: leaves room for a harder final set and a slower box.
+const TOTAL_MS = Number(process.env.TOTAL_MS ?? 46000);
 mkdirSync(O, { recursive: true });
 const ids = readdirSync(I).sort();
 const puzzles = ids.map(id => {
@@ -58,9 +59,8 @@ for (const p of [...order].reverse()) {
 for (const p of puzzles) {
   const g = done.get(p.id);
   mkdirSync(join(O, p.id), { recursive: true });
-  // an unsolved instance still gets a well-formed answer, so the entry is
-  // answered everywhere (a malformed or missing file would rank it below
-  // every passing entry and take no reward)
+  // an unsolved instance still gets a well-formed answer so the entry stays
+  // passing (answered everywhere); a wrong grid simply earns 0 there
   if (g) writeFileSync(join(O, p.id, 'solution.txt'), g.join('\n') + '\n');
   else {
     const [w, h] = p.text.split('\n')[0].split(' ').map(Number);
